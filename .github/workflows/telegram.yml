@@ -1,0 +1,21 @@
+name: Telegram baglantisini guncelle
+on:
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: telegram
+jobs:
+  guncelle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 telegram_guncelle.py
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          HEDEFLER: ${{ vars.TELEGRAM_HEDEFLER }}
+          DUYURU: ${{ github.event.action == 'published' && vars.TELEGRAM_DUYURU || '0' }}
+          GH_TOKEN: ${{ github.token }}
