@@ -1,0 +1,31 @@
+name: Telegram duyurusu
+on:
+  workflow_dispatch:
+    inputs:
+      metin:
+        description: Kanala gonderilecek duz metin
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: telegram
+jobs:
+  duyur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - shell: python
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          HEDEFLER: ${{ vars.TELEGRAM_HEDEFLER }}
+          METIN: ${{ inputs.metin }}
+        run: |
+          import os, sys
+          sys.path.insert(0, os.getcwd())
+          from telegram_guncelle import telegram
+          for h in os.environ["HEDEFLER"].split(","):
+              sohbet, _, *konu = h.strip().split(":")
+              ek = {"message_thread_id": int(konu[0])} if konu else {}
+              r = telegram(os.environ["BOT_TOKEN"].strip(), "sendMessage", chat_id=sohbet, text=os.environ["METIN"], **ek)
+              print("Duyuru atildi, mesaj", r["message_id"])
