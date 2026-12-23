@@ -2,7 +2,7 @@
 
 HEDEFLER: "sohbet_id:mesaj_id" ya da "sohbet_id:mesaj_id:konu_id" listesi, virgulle ayrilir. Bot yalnizca bu mesajlari duzenler.
 """
-import html, json, os, sys, time, urllib.error, urllib.request
+import html, json, os, re, sys, time, urllib.error, urllib.request
 from datetime import datetime, timedelta, timezone
 
 DEPO = "hackerbrom/deyronia-indir"
@@ -66,6 +66,41 @@ def gonderi(m, d):
     return {"text": m, "parse_mode": "HTML", "link_preview_options": {"is_disabled": True}, "reply_markup": d}
 
 
+
+
+def eski_duyurular(kullanici):
+    """Kanalin herkese acik sayfasindan (t.me/s/AD) "vX cikti" duyurularinin numaralari, kucukten buyuge."""
+    bul, adres = set(), f"https://t.me/s/{kullanici}"
+    for _ in range(15):
+        with urllib.request.urlopen(urllib.request.Request(adres, headers={"User-Agent": "Mozilla/5.0"}), timeout=30) as c:
+            x = c.read().decode("utf-8", "replace")
+        for no, govde in re.findall(r'data-post="[^/"]+/(\d+)".*?<div class="tgme_widget_message_text[^>]*>(.*?)</div>', x, re.S):
+            if re.search(r"DEyronia v[\d.]+ çıktı!", html.unescape(re.sub("<[^>]+>", "", govde))):
+                bul.add(int(no))
+        m = re.search(r'href="/s/[^?"]+\?before=(\d+)"', x)
+        if not m:
+            break
+        adres = f"https://t.me/s/{kullanici}?before={m[1]}"
+    return sorted(bul)
+
+
+def eskileri_sil(token, sohbet):
+    """En yeni duyuru kalir, eski surum duyurulari silinir. Hata ana isi bozmaz."""
+    try:
+        ad = telegram(token, "getChat", chat_id=sohbet).get("username")
+        if not ad:
+            return
+        nolar = eski_duyurular(ad)
+        for no in nolar[:-1]:
+            try:
+                telegram(token, "deleteMessage", chat_id=sohbet, message_id=no)
+                print("Eski duyuru silindi:", no)
+            except RuntimeError as e:
+                print("Silinemedi", no, e)
+    except Exception as e:
+        print("Eski duyurular silinemedi:", e)
+
+
 def main():
     token, hedef = os.environ.get("BOT_TOKEN", "").strip(), os.environ.get("HEDEFLER", "").strip()
     if not token or not hedef:
@@ -93,6 +128,9 @@ def main():
             except RuntimeError as e:
                 print("HATA", e)
                 hata = 1
+        if os.environ.get("ESKILERI_SIL", "1") == "1":
+            time.sleep(5)          # yeni duyuru herkese acik sayfaya dussun
+            eskileri_sil(token, sohbet)
     sys.exit(hata)
 
 
